@@ -1,13 +1,25 @@
-import type { NextFunction, Request, Response } from 'express'
+import type { NextFunction, Request, RequestHandler, Response } from 'express'
 
-type AsyncRouteHandler = (req: Request, res: Response, next: NextFunction) => Promise<unknown>
+export type AsyncRouteHandler<
+  P = any,
+  ResBody = any,
+  ReqBody = any,
+  ReqQuery = any,
+> = (
+  req: Request<P, ResBody, ReqBody, ReqQuery>,
+  res: Response<ResBody>,
+  next: NextFunction,
+) => Promise<unknown>
 
-/**
- * Wraps an async Express handler so a rejected promise is forwarded to
- * next(err) instead of crashing the process or hanging the request.
- */
-export function asyncHandler(handler: AsyncRouteHandler) {
-  return (req: Request, res: Response, next: NextFunction) => {
-    handler(req, res, next).catch(next)
+export function asyncHandler<
+  P = any,
+  ResBody = any,
+  ReqBody = any,
+  ReqQuery = any,
+>(
+  handler: AsyncRouteHandler<P, ResBody, ReqBody, ReqQuery>,
+): RequestHandler<P, ResBody, ReqBody, ReqQuery> {
+  return (req, res, next) => {
+    Promise.resolve(handler(req, res, next)).catch(next)
   }
 }

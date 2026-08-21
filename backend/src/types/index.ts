@@ -12,12 +12,31 @@ export type HealthResponseBody = {
   timestamp: string
 }
 
-/**
- * Thrown by services/controllers for expected, user-facing failures
- * (bad input, not found, etc). The error middleware knows how to turn
- * this into a proper HTTP response; anything else is treated as an
- * unexpected 500 and logged.
- */
+export type VerificationRequestBody = {
+  sessionId: string
+  intent: string
+}
+
+export type VerificationResponseBody = {
+  sessionId: string
+  intent: string
+  status: string
+  verificationId?: string
+  transactionHash?: string
+  network?: string
+  [key: string]: unknown
+}
+
+export type VerificationStatusResponseBody = {
+  sessionId: string
+  status: string
+  verified?: boolean
+  timestamp?: number
+  transactionHash?: string
+  network?: string
+  [key: string]: unknown
+}
+
 export class AppError extends Error {
   statusCode: number
 
