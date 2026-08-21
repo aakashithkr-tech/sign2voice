@@ -56,11 +56,11 @@ TEXT + SPEECH (browser SpeechSynthesis)
 OPTIONAL: privacy-conscious blockchain verification of the session record
 ```
 
-Everything through **text + speech is fully built and runs today**, entirely
-on-device — no camera frame ever leaves the browser. The **blockchain
-verification step is designed and the frontend/UI for it is complete**, but
-the backend + smart contract it talks to are not yet deployed — see
-[Blockchain verification](#blockchain-verification).
+The live camera pipeline runs entirely on-device — no camera frame leaves the
+browser. The repository also includes an explicit **Demo mode** on
+`/translate` so the complete text, speech, and verification workflow can be
+shown before real enrollment samples are available. Demo output is clearly
+separated from live recognition.
 
 ## Architecture
 
@@ -79,19 +79,19 @@ flowchart TD
 
     subgraph Backend["Backend — Node.js + Express + TypeScript"]
         API["/api/translate\n/api/health"]
-        Verify["/api/verification/*\n(designed, not yet implemented\n— see Limitations)"]
+      Verify["/api/verification/*\n(hash + ethers transaction)"]
     end
 
-    subgraph Chain["Blockchain testnet (planned)"]
+   subgraph Chain["Blockchain testnet"]
         SC["Smart contract\nrecordHash() / verifyRecord()"]
     end
 
     Cam --> MP --> Feat --> Clf --> Seq --> Sent --> TTS
     Seq -.->|optional, HTTP| API
     Sent -->|"Create Verification"\nbutton| Verify
-    Verify -.->|planned| SC
+   Verify --> SC
     Seq --> Hist
-    Verify -.->|planned, hash + tx result| Hist
+   Verify -->|hash + tx result| Hist
 ```
 
 Key design decisions:
@@ -116,7 +116,7 @@ Key design decisions:
 | Sentence generation | Deterministic template engine (`src/lib/sentence`) |
 | Speech | Browser Web Speech API (`SpeechSynthesis`) |
 | Backend | Node.js, Express, TypeScript, Zod validation |
-| Blockchain (planned) | Solidity + ethers.js on a public testnet — not yet implemented |
+| Blockchain | Solidity RecordRegistry + ethers.js backend service; deployable to a public testnet |
 | Routing | React Router v7 |
 
 ## Project structure
@@ -161,6 +161,16 @@ cp .env.example .env
 npm run dev                 # http://localhost:4000
 ```
 
+**Contracts** (needed for live verification transactions):
+
+```bash
+cd contracts
+npm install
+copy .env.example .env    # fill in Sepolia RPC and a testnet-only key
+npm test                  # local Hardhat tests
+npm run deploy:sepolia
+```
+
 **Production build:**
 
 ```bash
@@ -190,9 +200,18 @@ npm run lint                    # oxlint
 | `CORS_ORIGIN` | Comma-separated allowed frontend origin(s). |
 | `NODE_ENV` | `development` / `production`. |
 
-No secrets are ever exposed to the frontend bundle — the backend is the
-only thing that would hold API keys or private keys, and none exist yet
-because the blockchain service isn't built (see below).
+**Contracts (`contracts/.env`):**
+
+| Variable | Purpose |
+|---|---|
+| `SEPOLIA_RPC_URL` | JSON-RPC endpoint for the deployment network. |
+| `DEPLOYER_PRIVATE_KEY` | Testnet-only deployer key; never commit it. |
+
+After deployment, set `BLOCKCHAIN_RPC_URL`, `BLOCKCHAIN_PRIVATE_KEY`,
+`BLOCKCHAIN_CONTRACT_ADDRESS`, and `BLOCKCHAIN_NETWORK` in `backend/.env`.
+
+No secrets are exposed to the frontend bundle. The backend holds the
+transaction key, while the contracts workspace holds only the deployment key.
 
 > ⚠️ **Housekeeping:** an earlier `.env.local` in this project had a live
 > Vercel OIDC token committed to it. `.gitignore` already excludes
@@ -213,10 +232,14 @@ signs:
 4. Reload — `/translate` will now report a non-zero sample count and start
    recognizing.
 
+Until samples are enrolled, choose **Use demo mode** on `/translate` and run
+the labeled `I / NEED / WATER` sequence. This is a scripted product demo, not
+live AI recognition.
+
 ## Blockchain verification
 
-**Current status: designed and wired on the frontend, not yet implemented
-on the backend.**
+**Current status: implemented in the repository; deployment is environment
+dependent.**
 
 What exists today:
 - A complete UI flow — "Create Verification" button, a loading state, a
@@ -229,16 +252,14 @@ What exists today:
   and `/verify` are fully functional against whatever the backend returns.
 
 What's intentionally **not** built yet:
-- The Express `/api/verification/*` routes.
-- The Solidity smart contract (`recordHash(bytes32)` / `verifyRecord(bytes32)`)
-  and its testnet deployment.
-- The `ethers.js` wiring that would connect the two.
+- A persistent database for verification metadata. The MVP keeps this map in
+   backend memory, so restarting the backend loses lookup metadata.
 
-Because none of that exists, pressing "Create Verification" today
-surfaces the app's real, non-technical error state rather than ever
-faking a transaction hash — this is intentional per the project's rule to
-never fabricate blockchain transactions. Building this out is the single
-highest-value follow-up phase (see [Future scope](#future-scope)).
+If blockchain environment variables are missing, pressing "Create
+Verification" shows a user-safe configuration error and preserves the
+translation. Once the contract is deployed and backend variables are set,
+the endpoint submits a real transaction and the verification page reads live
+contract state.
 
 ## Deployment
 
@@ -260,18 +281,14 @@ etc.) — set `CORS_ORIGIN` there to the deployed frontend's URL.
 1. Open Sign2Voice — land on the hero, scroll through *How it works*.
 2. Go to **/translate**, start the camera (call out: "nothing is recorded
    or uploaded").
-3. Perform 2–3 supported signs (e.g. `HELLO`, `THANK YOU`) — show the
-   confidence indicator and sign sequence building live.
+3. If trained samples are available, perform supported signs and show the
+   confidence indicator and sequence building live. Otherwise choose **Use
+   demo mode** and run the labeled `I / NEED / WATER` sequence.
 4. Show the generated sentence, hit **Speak** — it's read aloud.
-5. Hit **Clear**, show the empty state.
-6. Go to **/verify**, explain the *intended* flow: a hash of the session
-   record — never the conversation content — would be written to a
-   testnet, then re-checked live on lookup for tamper-evidence.
-7. Be upfront in the pitch: *"the verification UI, history, and API
-   contract are fully built — the smart contract and backend endpoint are
-   the next milestone."* This is a stronger, more credible story than
-   claiming a fake transaction.
-8. Close on the pitch line below.
+5. Hit **Create Verification** after configuring the backend and deployed
+   contract. Show the returned hash and transaction.
+6. Go to **/verify** and re-check the same session against live chain state.
+7. Close on the pitch line below.
 
 **Pitch line:**
 
@@ -285,9 +302,8 @@ etc.) — set `CORS_ORIGIN` there to the deployed frontend's URL.
 - No accuracy guarantee is made or should be claimed live.
 - Recognition quality depends entirely on how many/good the samples
   recorded via `/dev/vision` are — it ships with none.
-- **Blockchain verification (Phase 8/9 of the build plan) has no backend
-  or smart contract yet** — see [above](#blockchain-verification). The
-  app already handles this failure gracefully rather than faking success.
+- Blockchain verification requires a deployed contract and configured backend;
+   missing configuration is handled gracefully rather than faking success.
 - `/api/translate` exists on the backend but isn't on the hot path — the
   UI builds sentences locally for instant offline feedback.
 - Session history lives in `localStorage`, per-browser — it isn't synced
@@ -295,9 +311,8 @@ etc.) — set `CORS_ORIGIN` there to the deployed frontend's URL.
 
 ## Future scope
 
-- Implement the Solidity contract and deploy to a public testnet; wire
-  `POST /api/verification/create` and `GET /api/verification/:sessionId`
-  with real `ethers.js` calls.
+- Persist verification metadata in a small production database instead of
+   the current in-memory MVP map.
 - Grow the trained vocabulary past the current ~12 signs.
 - Server-side or shared classifier training so recognition quality doesn't
   depend on one person's local recordings.
