@@ -1,0 +1,57 @@
+import {
+  FilesetResolver,
+  HandLandmarker,
+  type HandLandmarkerResult,
+} from '@mediapipe/tasks-vision'
+
+const WASM_BASE_URL =
+  'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm'
+const MODEL_URL =
+  'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'
+
+let landmarkerPromise: Promise<HandLandmarker> | null = null
+
+/**
+ * Lazily creates (and caches) a single MediaPipe HandLandmarker instance
+ * running in VIDEO mode. The model file and WASM runtime load from
+ * Google's public CDN on first use — nothing is bundled, keeping the app
+ * small, and nothing about the video frame ever leaves the browser.
+ */
+function getLandmarker(): Promise<HandLandmarker> {
+  if (!landmarkerPromise) {
+    landmarkerPromise = FilesetResolver.forVisionTasks(WASM_BASE_URL).then((vision) =>
+      HandLandmarker.createFromOptions(vision, {
+        baseOptions: {
+          modelAssetPath: MODEL_URL,
+          delegate: 'GPU',
+        },
+        runningMode: 'VIDEO',
+        numHands: 1,
+      }),
+    )
+  }
+  return landmarkerPromise
+}
+
+export type { HandLandmarkerResult }
+
+/**
+ * Detects hand landmarks in a single video frame. Call this once per
+ * animation frame with a monotonically increasing timestamp (ms).
+ * Returns null landmarks when no hand is currently in view.
+ */
+export async function detectHands(
+  video: HTMLVideoElement,
+  timestampMs: number,
+): Promise<HandLandmarkerResult> {
+  const landmarker = await getLandmarker()
+  return landmarker.detectForVideo(video, timestampMs)
+}
+
+/** Releases the underlying MediaPipe task graph and GPU/WASM resources. */
+export async function disposeLandmarker(): Promise<void> {
+  if (!landmarkerPromise) return
+  const landmarker = await landmarkerPromise
+  landmarker.close()
+  landmarkerPromise = null
+}

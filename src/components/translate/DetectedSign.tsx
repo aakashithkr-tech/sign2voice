@@ -4,9 +4,11 @@ import { ConfidenceIndicator } from './ConfidenceIndicator'
 type DetectedSignProps = {
   status: RecognizerStatus
   current: RecognizedSign | null
+  /** True when a hand is visible but doesn't match a supported sign confidently enough. */
+  unsupportedGesture?: boolean
 }
 
-export function DetectedSign({ status, current }: DetectedSignProps) {
+export function DetectedSign({ status, current, unsupportedGesture = false }: DetectedSignProps) {
   if (status !== 'active' && status !== 'initializing') {
     return (
       <div className="rounded-xl border border-dashed border-line bg-paper-dim/60 px-6 py-8 text-center">
@@ -18,7 +20,11 @@ export function DetectedSign({ status, current }: DetectedSignProps) {
   if (!current) {
     return (
       <div className="rounded-xl border border-line bg-white px-6 py-8 text-center">
-        <p className="text-sm text-ink-soft">Show a supported sign to the camera.</p>
+        <p className="text-sm text-ink-soft">
+          {unsupportedGesture
+            ? "That gesture isn't in the supported vocabulary yet — try one of the signs listed on the home page."
+            : 'Show a supported sign to the camera.'}
+        </p>
       </div>
     )
   }

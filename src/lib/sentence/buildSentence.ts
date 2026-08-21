@@ -1,13 +1,28 @@
+import { sentenceRules, buildFallback } from './templates'
+
 /**
- * Placeholder sentence builder for UI development only.
+ * Converts a recognized sign sequence into a natural sentence.
  *
- * Joins the recognized sign sequence into a lowercase phrase. Phase 6
- * replaces this with the real deterministic template engine (and optional
- * LLM correction step). Kept in its own module so that swap is a one-line
- * change in Translate.tsx.
+ * This is a deterministic, template-driven engine — see templates.ts for
+ * the rule table. Deterministic rules are preferred over an LLM because
+ * they're free, instant, offline, and fully predictable for a demo. If no
+ * rule matches, we fall back to presenting the literal signs rather than
+ * guessing at meaning.
+ *
+ * Recognition itself always comes from the CV pipeline (Phase 5) — this
+ * function only ever rearranges/phrases signs it's given, never decides
+ * which sign was made.
  */
 export function buildSentence(signs: string[]): string {
   if (signs.length === 0) return ''
-  const phrase = signs.join(' ').toLowerCase()
-  return phrase.charAt(0).toUpperCase() + phrase.slice(1) + '.'
+
+  const normalized = signs.map((s) => s.trim().toUpperCase())
+
+  for (const rule of sentenceRules) {
+    if (rule.matches(normalized)) {
+      return rule.build(normalized)
+    }
+  }
+
+  return buildFallback(normalized)
 }

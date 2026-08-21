@@ -1,0 +1,64 @@
+@import "tailwindcss";
+
+/*
+  Sign2Voice design tokens
+  ------------------------
+  paper        warm, quiet neutral background (not cream/terracotta default)
+  ink          near-black charcoal-navy for text
+  signal-amber voice / speech accent
+  signal-teal  sign / trust accent
+  line         hairline neutral for borders and dividers
+*/
+@theme {
+  --font-display: "Space Grotesk", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  --color-paper: #f6f5f1;
+  --color-paper-dim: #eeece5;
+  --color-ink: #14181c;
+  --color-ink-soft: #464f57;
+  --color-signal-amber: #e8a33d;
+  --color-signal-amber-dim: #f3d5a3;
+  --color-signal-teal: #2e7d6b;
+  --color-signal-teal-dim: #bcd9d1;
+  --color-line: #dedbd2;
+  --color-danger: #b3492f;
+}
+
+@layer base {
+  * {
+    border-color: var(--color-line);
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.01em;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-signal-teal);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

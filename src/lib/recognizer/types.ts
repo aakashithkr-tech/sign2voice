@@ -25,6 +25,12 @@ export type RecognizerCallbacks = {
   onStatusChange?: (status: RecognizerStatus) => void
   /** Called with a user-safe message if the recognizer fails to start/run. */
   onError?: (message: string) => void
+  /**
+   * Optional: called when a hand is visible and held steady, but doesn't
+   * match any trained sign with enough confidence. Added in Phase 5 for
+   * MediaPipeSignRecognizer; MockSignRecognizer never calls it.
+   */
+  onUnsupported?: (confidence: number) => void
 }
 
 export interface SignRecognizer {

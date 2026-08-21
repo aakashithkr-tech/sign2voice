@@ -4,22 +4,46 @@ import { Button } from '../ui/Button'
 type TranslationControlsProps = {
   hasSentence: boolean
   onClear: () => void
+  onSpeak: () => void
+  onStopSpeaking: () => void
+  isSpeaking: boolean
+  speechUnsupported: boolean
+  onCreateVerification: () => void
+  isVerifying: boolean
+  verificationDone: boolean
 }
 
 /**
- * Speak/Stop wire up to real Web Speech API in Phase 4. Create Verification
- * wires up to the backend + smart contract in Phases 9–10. Both are
- * disabled here since those services don't exist yet — Clear is the only
- * control that's functional in Phase 3, since it's pure client-side state.
+ * Speak/Stop are wired to the real browser SpeechSynthesis API (Phase 4).
+ * Create Verification is wired to the real backend + smart contract as of
+ * Phase 10 (see src/services/api/verification.ts) — no fabricated
+ * transactions. It's disabled once verificationDone is true for the
+ * current sequence to avoid creating duplicate on-chain records; Clear
+ * resets that.
  */
-export function TranslationControls({ hasSentence, onClear }: TranslationControlsProps) {
+export function TranslationControls({
+  hasSentence,
+  onClear,
+  onSpeak,
+  onStopSpeaking,
+  isSpeaking,
+  speechUnsupported,
+  onCreateVerification,
+  isVerifying,
+  verificationDone,
+}: TranslationControlsProps) {
   return (
     <div className="flex flex-wrap gap-3">
-      <Button variant="secondary" disabled title="Enabled in Phase 4 (text-to-speech)">
+      <Button
+        variant="secondary"
+        onClick={onSpeak}
+        disabled={!hasSentence || speechUnsupported}
+        title={speechUnsupported ? 'Speech synthesis is not supported in this browser' : undefined}
+      >
         <Volume2 className="h-4 w-4" strokeWidth={2} />
         Speak
       </Button>
-      <Button variant="ghost" disabled title="Enabled in Phase 4 (text-to-speech)">
+      <Button variant="ghost" onClick={onStopSpeaking} disabled={!isSpeaking}>
         <VolumeX className="h-4 w-4" strokeWidth={2} />
         Stop
       </Button>
@@ -29,12 +53,12 @@ export function TranslationControls({ hasSentence, onClear }: TranslationControl
       </Button>
       <Button
         variant="secondary"
-        disabled
-        title="Enabled once the backend + blockchain verification are connected"
+        onClick={onCreateVerification}
+        disabled={!hasSentence || isVerifying || verificationDone}
         className="ml-auto"
       >
         <ShieldCheck className="h-4 w-4" strokeWidth={2} />
-        Create Verification
+        {verificationDone ? 'Verified' : isVerifying ? 'Verifying\u2026' : 'Create Verification'}
       </Button>
     </div>
   )
