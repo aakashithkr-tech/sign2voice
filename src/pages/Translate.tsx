@@ -1,8 +1,33 @@
+import { useMemo } from 'react'
 import { PageHeader } from '../components/layout/PageHeader'
-import { EmptyState } from '../components/ui/EmptyState'
-import { Button } from '../components/ui/Button'
+import { CameraPreview } from '../components/translate/CameraPreview'
+import { RecognitionStatus } from '../components/translate/RecognitionStatus'
+import { DetectedSign } from '../components/translate/DetectedSign'
+import { SignSequence } from '../components/translate/SignSequence'
+import { TranslationResult } from '../components/translate/TranslationResult'
+import { TranslationControls } from '../components/translate/TranslationControls'
+import { useCamera } from '../hooks/useCamera'
+import { useSignRecognizer } from '../hooks/useSignRecognizer'
+import { MockSignRecognizer } from '../lib/recognizer/mockRecognizer'
+import { buildSentence } from '../lib/sentence/buildSentence'
 
 export function Translate() {
+  const camera = useCamera()
+  const recognizer = useMemo(() => new MockSignRecognizer(), [])
+  const { status, current, sequence, start, stop, clear } = useSignRecognizer(recognizer)
+
+  const handleStartCamera = async () => {
+    await camera.start()
+    start()
+  }
+
+  const handleStopCamera = () => {
+    camera.stop()
+    stop()
+  }
+
+  const sentence = buildSentence(sequence.map((s) => s.sign))
+
   return (
     <div>
       <PageHeader
@@ -10,16 +35,40 @@ export function Translate() {
         title="Camera-based ISL translation"
         description="Sign in front of your camera and Sign2Voice will recognize supported gestures, build a sentence, and speak it aloud."
       />
+
       <div className="mx-auto max-w-6xl px-6 pb-20">
-        <EmptyState
-          title="Translator is being built"
-          message="Camera preview, sign recognition, and sentence generation land in an upcoming phase. This route is wired up and ready."
-          action={
-            <Button variant="secondary" disabled>
-              Start camera
-            </Button>
-          }
-        />
+        <p className="mb-6 max-w-2xl text-sm text-ink-soft">
+          Recognition below is running on mock data while the ISL computer-vision pipeline is
+          built in a later phase — the camera feed itself is live and nothing is recorded.
+        </p>
+
+        <div className="grid gap-6 lg:grid-cols-2">
+          <div className="flex flex-col gap-4">
+            <CameraPreview
+              videoRef={camera.videoRef}
+              state={camera.state}
+              onStart={handleStartCamera}
+              onStop={handleStopCamera}
+            />
+            <div className="flex items-center justify-between">
+              <RecognitionStatus status={status} />
+            </div>
+            <DetectedSign status={status} current={current} />
+          </div>
+
+          <div className="flex flex-col gap-6">
+            <div>
+              <p className="mb-3 font-mono text-xs uppercase tracking-wide text-ink-soft">
+                Sign sequence
+              </p>
+              <SignSequence sequence={sequence} />
+            </div>
+
+            <TranslationResult sentence={sentence} />
+
+            <TranslationControls hasSentence={sequence.length > 0} onClear={clear} />
+          </div>
+        </div>
       </div>
     </div>
   )
