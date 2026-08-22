@@ -1,4 +1,4 @@
-import { sentenceRules, buildFallback } from './sentenceTemplates.js'
+import { composeSentence } from './sentenceTemplates.js'
 
 /**
  * Converts a validated sign sequence into a natural sentence. Pure
@@ -8,14 +8,6 @@ import { sentenceRules, buildFallback } from './sentenceTemplates.js'
  */
 export function generateSentence(signs: string[]): string {
   if (signs.length === 0) return ''
-
   const normalized = signs.map((s) => s.trim().toUpperCase())
-
-  for (const rule of sentenceRules) {
-    if (rule.matches(normalized)) {
-      return rule.build(normalized)
-    }
-  }
-
-  return buildFallback(normalized)
+  return composeSentence(normalized)
 }

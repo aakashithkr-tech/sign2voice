@@ -47,6 +47,38 @@ export function extractFeatures(landmarks: Landmark[]): FeatureVector | null {
   return features
 }
 
+/** One detected hand, tagged with which hand it is (MediaPipe's `handedness`). */
+export type HandedLandmarks = { hand: 'Left' | 'Right'; landmarks: Landmark[] }
+
+/** Zero-filled stand-in for a hand that wasn't in frame — same length as a real single-hand vector. */
+const EMPTY_HAND_FEATURES: FeatureVector = new Array(21 * 3).fill(0)
+
+/**
+ * Two-hand version of extractFeatures. Builds a single 126-length vector
+ * by concatenating [left-hand features, right-hand features] in a fixed
+ * order — fixed regardless of which hand MediaPipe happened to report
+ * first, so the classifier always compares like-for-like. Whichever hand
+ * isn't visible is zero-filled rather than omitted, so one-hand and
+ * two-hand signs both produce vectors of the same length.
+ *
+ * Returns null only if a hand that WAS detected fails feature extraction
+ * (e.g. degenerate/zero-scale landmarks) — zero, one, or two hands in
+ * frame are all otherwise valid inputs.
+ */
+export function extractTwoHandFeatures(hands: HandedLandmarks[]): FeatureVector | null {
+  let left: FeatureVector | null = null
+  let right: FeatureVector | null = null
+
+  for (const { hand, landmarks } of hands) {
+    const features = extractFeatures(landmarks)
+    if (!features) return null
+    if (hand === 'Left') left = features
+    else right = features
+  }
+
+  return [...(left ?? EMPTY_HAND_FEATURES), ...(right ?? EMPTY_HAND_FEATURES)]
+}
+
 /** Euclidean distance between two feature vectors of equal length. */
 export function featureDistance(a: FeatureVector, b: FeatureVector): number {
   let sum = 0

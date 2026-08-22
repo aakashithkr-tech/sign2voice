@@ -33,12 +33,12 @@ export type RecognizerCallbacks = {
   onUnsupported?: (confidence: number) => void
   /**
    * Optional: called on every processed frame with the raw MediaPipe hand
-   * landmarks (or null when no hand is in view), purely so the UI can
-   * draw a live dot/skeleton overlay on the camera feed. Never used for
-   * classification — that's a separate, decoupled concern.
-   * MockSignRecognizer never calls it.
+   * landmarks — one entry per detected hand (0, 1, or 2), or null when no
+   * hand is in view — purely so the UI can draw a live dot/skeleton
+   * overlay on the camera feed. Never used for classification — that's a
+   * separate, decoupled concern. MockSignRecognizer never calls it.
    */
-  onLandmarks?: (landmarks: { x: number; y: number; z: number }[] | null) => void
+  onLandmarks?: (hands: { x: number; y: number; z: number }[][] | null) => void
 }
 
 export interface SignRecognizer {

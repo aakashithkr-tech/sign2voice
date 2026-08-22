@@ -24,7 +24,7 @@ type UseSignRecognizerResult = {
  */
 export function useSignRecognizer(
   recognizer: SignRecognizer,
-  onLandmarks?: (landmarks: { x: number; y: number; z: number }[] | null) => void,
+  onLandmarks?: (hands: { x: number; y: number; z: number }[][] | null) => void,
 ): UseSignRecognizerResult {
   const [status, setStatus] = useState<RecognizerStatus>('idle')
   const [current, setCurrent] = useState<RecognizedSign | null>(null)

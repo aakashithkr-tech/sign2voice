@@ -32,7 +32,9 @@ function getLandmarker(): Promise<HandLandmarker> {
           delegate: 'CPU',
         },
         runningMode: 'VIDEO',
-        numHands: 1,
+        // Two hands: many ISL signs use both, and single-hand signs still
+        // work fine (the second slot is just empty in that case).
+        numHands: 2,
       }),
     )
   }

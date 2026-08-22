@@ -1,6 +1,21 @@
 import { detectHands, detectHandsInImage } from './handLandmarker'
-import { assessLandmarkQuality, extractFeatures, isNearDuplicate, type FeatureVector } from './features'
+import {
+  assessLandmarkQuality,
+  extractTwoHandFeatures,
+  isNearDuplicate,
+  type FeatureVector,
+  type HandedLandmarks,
+} from './features'
 import type { LabeledSample } from './classifier'
+import type { HandLandmarkerResult } from './handLandmarker'
+
+/** Turns a raw MediaPipe result into the {hand, landmarks} shape extractTwoHandFeatures wants. */
+function toHandedLandmarks(result: HandLandmarkerResult): HandedLandmarks[] {
+  return (result.landmarks ?? []).map((landmarks, i) => ({
+    hand: (result.handedness?.[i]?.[0]?.categoryName as 'Left' | 'Right') ?? 'Right',
+    landmarks: landmarks.map((p) => ({ x: p.x, y: p.y, z: p.z })),
+  }))
+}
 
 export type CaptureOutcome =
   | { status: 'ok'; sample: LabeledSample }
@@ -29,13 +44,15 @@ export async function captureSampleWithQuality(
   previousForSign?: FeatureVector,
 ): Promise<CaptureOutcome> {
   const result = await detectHands(video, performance.now())
-  const landmarks = result.landmarks?.[0]
-  if (!landmarks) return { status: 'no_hand' }
+  const hands = toHandedLandmarks(result)
+  if (hands.length === 0) return { status: 'no_hand' }
 
-  const quality = assessLandmarkQuality(landmarks)
-  if (!quality.ok) return { status: 'rejected', reason: quality.reason ?? 'Low-quality frame.' }
+  for (const { landmarks } of hands) {
+    const quality = assessLandmarkQuality(landmarks)
+    if (!quality.ok) return { status: 'rejected', reason: quality.reason ?? 'Low-quality frame.' }
+  }
 
-  const features = extractFeatures(landmarks.map((p) => ({ x: p.x, y: p.y, z: p.z })))
+  const features = extractTwoHandFeatures(hands)
   if (!features) return { status: 'rejected', reason: 'Could not extract a stable handshape.' }
 
   if (previousForSign && isNearDuplicate(features, previousForSign)) {
@@ -76,13 +93,15 @@ function loadImageFile(file: File): Promise<HTMLImageElement> {
 export async function captureSampleFromImageFile(file: File, sign: string): Promise<CaptureOutcome> {
   const image = await loadImageFile(file)
   const result = await detectHandsInImage(image)
-  const landmarks = result.landmarks?.[0]
-  if (!landmarks) return { status: 'no_hand' }
+  const hands = toHandedLandmarks(result)
+  if (hands.length === 0) return { status: 'no_hand' }
 
-  const quality = assessLandmarkQuality(landmarks)
-  if (!quality.ok) return { status: 'rejected', reason: quality.reason ?? 'Low-quality frame.' }
+  for (const { landmarks } of hands) {
+    const quality = assessLandmarkQuality(landmarks)
+    if (!quality.ok) return { status: 'rejected', reason: quality.reason ?? 'Low-quality frame.' }
+  }
 
-  const features = extractFeatures(landmarks.map((p) => ({ x: p.x, y: p.y, z: p.z })))
+  const features = extractTwoHandFeatures(hands)
   if (!features) return { status: 'rejected', reason: 'Could not extract a stable handshape.' }
 
   return { status: 'ok', sample: { sign, features } }

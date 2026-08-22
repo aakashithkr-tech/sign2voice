@@ -26,21 +26,22 @@ const HAND_CONNECTIONS: [number, number][] = [
 ]
 
 /**
- * Clears the canvas and, if landmarks are present, draws the skeleton.
- * `landmarks` are MediaPipe's normalized (0–1) coordinates; canvasWidth/
+ * Clears the canvas and, if any hands are present, draws a skeleton for
+ * each one (0, 1, or 2 hands). `hands` is one landmark array per detected
+ * hand, in MediaPipe's normalized (0–1) coordinates; canvasWidth/
  * canvasHeight scale them to the actual overlay size. Pass `mirrored:
  * true` when the video feed itself is mirrored (e.g. CSS `scaleX(-1)`
  * for a natural "selfie" view) so the dots line up with what's on screen.
  */
 export function drawHandLandmarks(
   ctx: CanvasRenderingContext2D,
-  landmarks: NormalizedLandmark[] | null | undefined,
+  hands: NormalizedLandmark[][] | null | undefined,
   canvasWidth: number,
   canvasHeight: number,
   mirrored = true,
 ): void {
   ctx.clearRect(0, 0, canvasWidth, canvasHeight)
-  if (!landmarks || landmarks.length !== 21) return
+  if (!hands || hands.length === 0) return
 
   const toPoint = (point: NormalizedLandmark): [number, number] => {
     const x = mirrored ? (1 - point.x) * canvasWidth : point.x * canvasWidth
@@ -48,23 +49,27 @@ export function drawHandLandmarks(
     return [x, y]
   }
 
-  // Connections first so the joint dots render on top.
-  ctx.strokeStyle = 'rgba(45, 212, 191, 0.85)' // teal, matches the app's signal-teal accent
-  ctx.lineWidth = 2
-  for (const [a, b] of HAND_CONNECTIONS) {
-    const [ax, ay] = toPoint(landmarks[a])
-    const [bx, by] = toPoint(landmarks[b])
-    ctx.beginPath()
-    ctx.moveTo(ax, ay)
-    ctx.lineTo(bx, by)
-    ctx.stroke()
-  }
+  for (const landmarks of hands) {
+    if (landmarks.length !== 21) continue
 
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.95)'
-  for (const point of landmarks) {
-    const [x, y] = toPoint(point)
-    ctx.beginPath()
-    ctx.arc(x, y, 3.5, 0, Math.PI * 2)
-    ctx.fill()
+    // Connections first so the joint dots render on top.
+    ctx.strokeStyle = 'rgba(45, 212, 191, 0.85)' // teal, matches the app's signal-teal accent
+    ctx.lineWidth = 2
+    for (const [a, b] of HAND_CONNECTIONS) {
+      const [ax, ay] = toPoint(landmarks[a])
+      const [bx, by] = toPoint(landmarks[b])
+      ctx.beginPath()
+      ctx.moveTo(ax, ay)
+      ctx.lineTo(bx, by)
+      ctx.stroke()
+    }
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.95)'
+    for (const point of landmarks) {
+      const [x, y] = toPoint(point)
+      ctx.beginPath()
+      ctx.arc(x, y, 3.5, 0, Math.PI * 2)
+      ctx.fill()
+    }
   }
 }
