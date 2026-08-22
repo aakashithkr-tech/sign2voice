@@ -43,7 +43,7 @@ export function Translate() {
   // Draws the live hand-landmark dots/skeleton on top of the video feed.
   // Purely visual — never touches recognition. Video isn't mirrored here
   // (the raw feed is shown as-is), so landmarks are drawn unmirrored too.
-  const handleLandmarks = useCallback((landmarks: NormalizedLandmark[] | null) => {
+  const handleLandmarks = useCallback((landmarks: NormalizedLandmark[][] | null) => {
     const canvas = overlayCanvasRef.current
     const video = camera.videoRef.current
     if (!canvas || !video) return

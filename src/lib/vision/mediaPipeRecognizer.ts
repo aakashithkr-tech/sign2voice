@@ -1,6 +1,6 @@
 import type { RecognizerCallbacks, SignRecognizer } from '../recognizer/types'
 import { detectHands } from './handLandmarker'
-import { extractFeatures } from './features'
+import { extractTwoHandFeatures, type HandedLandmarks } from './features'
 import { SignClassifier } from './classifier'
 
 /** Minimum classifier confidence to treat a handshape as a real match. */
@@ -108,10 +108,10 @@ export class MediaPipeSignRecognizer implements SignRecognizer {
     if (!video || video.readyState < 2) return
 
     const result = await detectHands(video, now)
-    const landmarks = result.landmarks?.[0]
-    callbacks.onLandmarks?.(landmarks ?? null)
+    const rawHands = result.landmarks ?? []
+    callbacks.onLandmarks?.(rawHands.length ? rawHands : null)
 
-    if (!landmarks) {
+    if (rawHands.length === 0) {
       // No hand in view — nothing to classify. Let a stale window expire
       // rather than clearing it instantly, so a brief tracking dropout
       // mid-sign doesn't reset progress.
@@ -119,9 +119,12 @@ export class MediaPipeSignRecognizer implements SignRecognizer {
       return
     }
 
-    const features = extractFeatures(
-      landmarks.map((point) => ({ x: point.x, y: point.y, z: point.z })),
-    )
+    const hands: HandedLandmarks[] = rawHands.map((landmarks, i) => ({
+      hand: (result.handedness?.[i]?.[0]?.categoryName as 'Left' | 'Right') ?? 'Right',
+      landmarks: landmarks.map((point) => ({ x: point.x, y: point.y, z: point.z })),
+    }))
+
+    const features = extractTwoHandFeatures(hands)
     if (!features) return
 
     const classification = this.classifier.classify(features)
