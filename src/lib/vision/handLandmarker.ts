@@ -23,7 +23,13 @@ function getLandmarker(): Promise<HandLandmarker> {
       HandLandmarker.createFromOptions(vision, {
         baseOptions: {
           modelAssetPath: MODEL_URL,
-          delegate: 'GPU',
+          // CPU rather than GPU: the GPU delegate silently returns zero
+          // detections (no error thrown) on a meaningful slice of
+          // Windows/Chrome GPU + driver combinations, which is
+          // indistinguishable from "no hand in frame" to the user. CPU is
+          // slightly slower but reliable everywhere, and fast enough at
+          // single-hand, single-frame detection for this use case.
+          delegate: 'CPU',
         },
         runningMode: 'VIDEO',
         numHands: 1,

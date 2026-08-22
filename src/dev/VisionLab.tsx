@@ -49,13 +49,21 @@ export function VisionLab() {
       setCaptureMessage('Start the camera first.')
       return
     }
-    const sample = await captureSample(camera.videoRef.current, captureLabel)
-    if (!sample) {
-      setCaptureMessage('No hand detected — hold your hand clearly in frame and try again.')
-      return
+    try {
+      const sample = await captureSample(camera.videoRef.current, captureLabel)
+      if (!sample) {
+        setCaptureMessage('No hand detected — hold your hand clearly in frame and try again.')
+        return
+      }
+      setSamples((prev) => [...prev, sample])
+      setCaptureMessage(`Captured "${captureLabel}" (${sampleCountsBySign.get(captureLabel) ?? 0} + 1 total).`)
+    } catch (err) {
+      // Surface real failures (model/network load issues, etc.) distinctly
+      // from "no hand in frame" so they're not mistaken for a framing
+      // problem — these need a different fix (retry, check connection).
+      const message = err instanceof Error ? err.message : String(err)
+      setCaptureMessage(`Recognition engine error: ${message}. Try reloading the page.`)
     }
-    setSamples((prev) => [...prev, sample])
-    setCaptureMessage(`Captured "${captureLabel}" (${sampleCountsBySign.get(captureLabel) ?? 0} + 1 total).`)
   }
 
   const handleImport = async (file: File) => {
