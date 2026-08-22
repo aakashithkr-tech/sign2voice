@@ -368,7 +368,7 @@ export function VisionLab() {
               />
             </div>
             <p className="mt-2 text-[11px] text-ink-soft">
-              "Export as signSamples.json" writes the exact <code>{'{ "samples": [...] }'}</code> shape the
+              &quot;Export as signSamples.json&quot; writes the exact array shape the
               production recognizer reads — replace <code>src/data/signSamples.json</code> with it once
               you're happy with the set. "Balance dataset" and "Clear" always download a timestamped backup
               first (Phase 12 safety net) so nothing here is destructive without a way back.

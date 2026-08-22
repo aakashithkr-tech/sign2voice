@@ -160,9 +160,15 @@ export async function loadSamplesFromFile(file: File): Promise<LabeledSample[]> 
   return list as LabeledSample[]
 }
 
-/** Exports in the exact `{ "samples": [...] }` shape the production recognizer reads. */
+/**
+ * Exports in the exact shape the production recognizer reads:
+ * src/data/signSamples.json is a bare array (imported directly and cast
+ * to LabeledSample[] in src/pages/Translate.tsx) — NOT wrapped in a
+ * `{ "samples": [...] }` object. Wrapping it would silently break
+ * SignClassifier's constructor at runtime (spreading a non-array).
+ */
 export function downloadProductionDataset(samples: LabeledSample[]): void {
-  const blob = new Blob([JSON.stringify({ samples }, null, 2)], { type: 'application/json' })
+  const blob = new Blob([JSON.stringify(samples, null, 2)], { type: 'application/json' })
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
