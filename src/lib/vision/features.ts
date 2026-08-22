@@ -47,8 +47,40 @@ export function extractFeatures(landmarks: Landmark[]): FeatureVector | null {
   return features
 }
 
-/** One detected hand, tagged with which hand it is (MediaPipe's `handedness`). */
+/** One detected hand, tagged with which slot it goes in (see assignHandSlots). */
 export type HandedLandmarks = { hand: 'Left' | 'Right'; landmarks: Landmark[] }
+
+/**
+ * Assigns each detected hand to a 'Left'/'Right' slot by ON-SCREEN
+ * position (wrist x-coordinate), NOT by MediaPipe's own `handedness`
+ * label.
+ *
+ * Why: MediaPipe's Left/Right label is computed from the raw camera
+ * frame, which is not necessarily mirrored the same way the on-screen
+ * preview is. Depending on the browser/OS/camera, the same physical hand
+ * can get labeled differently across sessions — which silently breaks
+ * matching against previously-recorded samples (a sign trained with the
+ * hand in the "Right" slot won't match live input if that same hand now
+ * lands in the "Left" slot). Position-based assignment is deterministic
+ * and matches what's visually on screen every time.
+ *
+ * With exactly one hand, it always goes in the 'Right' slot — this is
+ * the convention used when migrating older single-hand-only training
+ * data, so single-hand signs keep matching regardless of which physical
+ * hand or side of the frame is used.
+ */
+export function assignHandSlots(hands: Landmark[][]): HandedLandmarks[] {
+  if (hands.length <= 1) {
+    return hands.map((landmarks) => ({ hand: 'Right' as const, landmarks }))
+  }
+
+  // Two (or more — just take the first two) hands: leftmost on screen -> Left slot.
+  const sorted = [...hands].sort((a, b) => a[WRIST_INDEX].x - b[WRIST_INDEX].x)
+  return [
+    { hand: 'Left' as const, landmarks: sorted[0] },
+    { hand: 'Right' as const, landmarks: sorted[1] },
+  ]
+}
 
 /** Zero-filled stand-in for a hand that wasn't in frame — same length as a real single-hand vector. */
 const EMPTY_HAND_FEATURES: FeatureVector = new Array(21 * 3).fill(0)

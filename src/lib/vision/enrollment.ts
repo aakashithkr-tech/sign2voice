@@ -1,6 +1,7 @@
 import { detectHands, detectHandsInImage } from './handLandmarker'
 import {
   assessLandmarkQuality,
+  assignHandSlots,
   extractTwoHandFeatures,
   isNearDuplicate,
   type FeatureVector,
@@ -9,12 +10,18 @@ import {
 import type { LabeledSample } from './classifier'
 import type { HandLandmarkerResult } from './handLandmarker'
 
-/** Turns a raw MediaPipe result into the {hand, landmarks} shape extractTwoHandFeatures wants. */
+/**
+ * Turns a raw MediaPipe result into the {hand, landmarks} shape
+ * extractTwoHandFeatures wants. Uses on-screen position (assignHandSlots),
+ * NOT MediaPipe's own handedness label — see assignHandSlots for why.
+ * This must stay identical to how mediaPipeRecognizer.ts assigns slots at
+ * recognition time, or recorded samples silently stop matching.
+ */
 function toHandedLandmarks(result: HandLandmarkerResult): HandedLandmarks[] {
-  return (result.landmarks ?? []).map((landmarks, i) => ({
-    hand: (result.handedness?.[i]?.[0]?.categoryName as 'Left' | 'Right') ?? 'Right',
-    landmarks: landmarks.map((p) => ({ x: p.x, y: p.y, z: p.z })),
-  }))
+  const rawHands = (result.landmarks ?? []).map((landmarks) =>
+    landmarks.map((p) => ({ x: p.x, y: p.y, z: p.z })),
+  )
+  return assignHandSlots(rawHands)
 }
 
 export type CaptureOutcome =

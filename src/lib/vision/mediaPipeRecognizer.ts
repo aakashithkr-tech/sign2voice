@@ -1,6 +1,6 @@
 import type { RecognizerCallbacks, SignRecognizer } from '../recognizer/types'
 import { detectHands } from './handLandmarker'
-import { extractTwoHandFeatures, type HandedLandmarks } from './features'
+import { extractTwoHandFeatures, assignHandSlots } from './features'
 import { SignClassifier } from './classifier'
 
 /** Minimum classifier confidence to treat a handshape as a real match. */
@@ -119,10 +119,9 @@ export class MediaPipeSignRecognizer implements SignRecognizer {
       return
     }
 
-    const hands: HandedLandmarks[] = rawHands.map((landmarks, i) => ({
-      hand: (result.handedness?.[i]?.[0]?.categoryName as 'Left' | 'Right') ?? 'Right',
-      landmarks: landmarks.map((point) => ({ x: point.x, y: point.y, z: point.z })),
-    }))
+    const hands = assignHandSlots(
+      rawHands.map((landmarks) => landmarks.map((point) => ({ x: point.x, y: point.y, z: point.z }))),
+    )
 
     const features = extractTwoHandFeatures(hands)
     if (!features) return
