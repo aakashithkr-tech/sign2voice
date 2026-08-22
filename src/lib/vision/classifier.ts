@@ -13,7 +13,7 @@ export type ClassificationResult = {
 
 const DEFAULT_K = 5
 /** Below this per-class margin, two classes are too close to trust. */
-const MIN_MARGIN = 0.04
+const MIN_MARGIN = 0.08
 
 /**
  * A deliberately simple k-nearest-neighbor classifier over hand-landmark
@@ -61,9 +61,9 @@ export class SignClassifier {
    *  2. Distance quality: how close the winner's nearest neighbor actually
    *     is (a "perfect" match at distance 0 scores 1, tapering to 0 by
    *     distance ~1.5 in this normalized feature space).
-   *  3. Margin: how much closer the winning class's average distance is
-   *     versus the runner-up class. A near-tie between two classes (e.g.
-   *     visually similar handshapes) pulls this toward 0.
+   *  3. Margin: how much closer the winning class's nearest sample is
+   *     versus the runner-up class's nearest sample. A near-tie between
+   *     two classes (e.g. visually similar handshapes) pulls this toward 0.
    *
    * If there's no runner-up (only one class trained) or the margin is
    * below MIN_MARGIN, the prediction is ambiguous and we return null
@@ -96,35 +96,40 @@ export class SignClassifier {
     }
     const agreement = winnerVotes / neighbors.length
 
-    // Per-class average distance across ALL samples (not just the k
-    // nearest) — this is what the margin is computed from, so a class
-    // with only one lucky close sample doesn't masquerade as a strong
-    // runner-up.
-    const perClassDistance = new Map<string, { sum: number; count: number }>()
+    // Per-class NEAREST distance (closest single sample of that class to
+    // the query) — this is what the margin is computed from. We used to
+    // average distance across ALL of a class's samples, but that punishes
+    // classes with more recorded variation (e.g. a sign with 100+ samples
+    // spanning natural pose drift) with an inflated average, crushing the
+    // margin even when the actual nearest neighbors clearly agree. Nearest
+    // distance reflects "is there a same-or-closer competing class right
+    // here", which is what margin is supposed to measure.
+    const perClassNearest = new Map<string, number>()
     for (const { sign, distance } of ranked) {
-      const bucket = perClassDistance.get(sign) ?? { sum: 0, count: 0 }
-      bucket.sum += distance
-      bucket.count += 1
-      perClassDistance.set(sign, bucket)
+      const current = perClassNearest.get(sign)
+      if (current === undefined || distance < current) {
+        perClassNearest.set(sign, distance)
+      }
     }
-    const classAverages = [...perClassDistance.entries()]
-      .map(([sign, { sum, count }]) => ({ sign, avg: sum / count }))
-      .sort((a, b) => a.avg - b.avg)
+    const classNearest = [...perClassNearest.entries()]
+      .map(([sign, nearest]) => ({ sign, nearest }))
+      .sort((a, b) => a.nearest - b.nearest)
 
-    const winnerAvg = classAverages.find((c) => c.sign === winner)!.avg
-    const runnerUp = classAverages.find((c) => c.sign !== winner)
+    const winnerNearest = perClassNearest.get(winner)!
+    const runnerUp = classNearest.find((c) => c.sign !== winner)
     // No second class trained yet — nothing to disambiguate against.
     // Fall through on distance/agreement alone rather than blocking a
     // single-class dataset entirely.
-    const margin = runnerUp ? Math.max(0, (runnerUp.avg - winnerAvg) / Math.max(runnerUp.avg, 1e-6)) : 1
+    const margin = runnerUp
+      ? Math.max(0, (runnerUp.nearest - winnerNearest) / Math.max(runnerUp.nearest, 1e-6))
+      : 1
 
     if (runnerUp && margin < MIN_MARGIN) {
       // Too close to call — e.g. two visually similar handshapes.
       return null
     }
 
-    const nearestOfWinner = neighbors.find((d) => d.sign === winner)!.distance
-    const distanceQuality = Math.max(0, Math.min(1, 1 - nearestOfWinner / 1.5))
+    const distanceQuality = Math.max(0, Math.min(1, 1 - winnerNearest / 1.5))
 
     const confidence = Math.max(
       0,
