@@ -24,4 +24,8 @@ export const supportedVocabulary: VocabularyEntry[] = [
   { sign: 'GOOD', gloss: 'Descriptor' },
   { sign: 'NAME', gloss: 'Introduction' },
   { sign: 'I / ME', gloss: 'Pronoun' },
+  { sign: 'GOOD MORNING', gloss: 'Greeting' },
+  { sign: 'GOOD AFTERNOON', gloss: 'Greeting' },
+  { sign: 'GOOD EVENING', gloss: 'Greeting' },
+  { sign: 'GOOD NIGHT', gloss: 'Greeting' },
 ]
