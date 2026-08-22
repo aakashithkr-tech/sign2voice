@@ -109,6 +109,7 @@ export class MediaPipeSignRecognizer implements SignRecognizer {
 
     const result = await detectHands(video, now)
     const landmarks = result.landmarks?.[0]
+    callbacks.onLandmarks?.(landmarks ?? null)
 
     if (!landmarks) {
       // No hand in view — nothing to classify. Let a stale window expire

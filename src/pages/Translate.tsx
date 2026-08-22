@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { PageHeader } from '../components/layout/PageHeader'
 import { CameraPreview } from '../components/translate/CameraPreview'
 import { RecognitionStatus } from '../components/translate/RecognitionStatus'
@@ -15,6 +15,7 @@ import { useTextToSpeech } from '../hooks/useTextToSpeech'
 import { SignClassifier, type LabeledSample } from '../lib/vision/classifier'
 import { MediaPipeSignRecognizer } from '../lib/vision/mediaPipeRecognizer'
 import { buildSentence } from '../lib/sentence/buildSentence'
+import { drawHandLandmarks, type NormalizedLandmark } from '../lib/vision/drawLandMarks'
 import { createVerification, ApiError, type VerificationResponse } from '../services/api'
 import { saveSession, updateSessionStatus } from '../lib/history/sessionHistory'
 import type { RecognizedSign } from '../lib/recognizer/types'
@@ -37,6 +38,28 @@ const IDLE_VERIFICATION: VerificationState = {
 
 export function Translate() {
   const camera = useCamera()
+  const overlayCanvasRef = useRef<HTMLCanvasElement | null>(null)
+
+  // Draws the live hand-landmark dots/skeleton on top of the video feed.
+  // Purely visual — never touches recognition. Video isn't mirrored here
+  // (the raw feed is shown as-is), so landmarks are drawn unmirrored too.
+  const handleLandmarks = useCallback((landmarks: NormalizedLandmark[] | null) => {
+    const canvas = overlayCanvasRef.current
+    const video = camera.videoRef.current
+    if (!canvas || !video) return
+
+    // Keep the canvas's pixel size in sync with how the video is actually
+    // rendered, so normalized (0-1) landmark coords map to the right spot.
+    const { clientWidth, clientHeight } = video
+    if (clientWidth && clientHeight && (canvas.width !== clientWidth || canvas.height !== clientHeight)) {
+      canvas.width = clientWidth
+      canvas.height = clientHeight
+    }
+
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+    drawHandLandmarks(ctx, landmarks, canvas.width, canvas.height, false)
+  }, [camera.videoRef])
 
   // Real recognizer as of Phase 10: MediaPipe hand landmarks -> feature
   // extraction -> k-NN classifier (Phase 5), fed by whatever samples are
@@ -51,7 +74,7 @@ export function Translate() {
     [camera.videoRef, classifier],
   )
   const { status, current, sequence, error: recognitionError, unsupportedGesture, start, stop, clear } =
-    useSignRecognizer(recognizer)
+    useSignRecognizer(recognizer, handleLandmarks)
   const speech = useTextToSpeech()
 
   const [verification, setVerification] = useState<VerificationState>(IDLE_VERIFICATION)
@@ -201,6 +224,7 @@ export function Translate() {
           <div className="flex flex-col gap-4">
             <CameraPreview
               videoRef={camera.videoRef}
+              overlayCanvasRef={overlayCanvasRef}
               state={camera.state}
               onStart={handleStartCamera}
               onStop={handleStopCamera}

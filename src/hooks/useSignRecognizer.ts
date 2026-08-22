@@ -22,7 +22,10 @@ type UseSignRecognizerResult = {
  * Bridges a SignRecognizer implementation (mock today, real CV in Phase 5)
  * to React state. Components never talk to the recognizer directly.
  */
-export function useSignRecognizer(recognizer: SignRecognizer): UseSignRecognizerResult {
+export function useSignRecognizer(
+  recognizer: SignRecognizer,
+  onLandmarks?: (landmarks: { x: number; y: number; z: number }[] | null) => void,
+): UseSignRecognizerResult {
   const [status, setStatus] = useState<RecognizerStatus>('idle')
   const [current, setCurrent] = useState<RecognizedSign | null>(null)
   const [sequence, setSequence] = useState<RecognizedSign[]>([])
@@ -53,15 +56,17 @@ export function useSignRecognizer(recognizer: SignRecognizer): UseSignRecognizer
       onUnsupported: () => {
         setUnsupportedGesture(true)
       },
+      onLandmarks,
     })
-  }, [recognizer])
+  }, [recognizer, onLandmarks])
 
   const stop = useCallback(() => {
     recognizer.stop()
     setStatus('idle')
     setCurrent(null)
     setUnsupportedGesture(false)
-  }, [recognizer])
+    onLandmarks?.(null)
+  }, [recognizer, onLandmarks])
 
   const clear = useCallback(() => {
     setSequence([])

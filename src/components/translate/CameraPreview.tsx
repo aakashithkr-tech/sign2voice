@@ -6,12 +6,14 @@ type CameraPreviewState = 'idle' | 'requesting' | 'active' | 'denied' | 'unavail
 
 type CameraPreviewProps = {
   videoRef: RefObject<HTMLVideoElement | null>
+  /** Optional: transparent canvas drawn on top of the video for the live hand-landmark overlay (dots + skeleton). */
+  overlayCanvasRef?: RefObject<HTMLCanvasElement | null>
   state: CameraPreviewState
   onStart: () => void
   onStop: () => void
 }
 
-export function CameraPreview({ videoRef, state, onStart, onStop }: CameraPreviewProps) {
+export function CameraPreview({ videoRef, overlayCanvasRef, state, onStart, onStop }: CameraPreviewProps) {
   return (
     <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl border border-line bg-ink">
       <video
@@ -21,6 +23,12 @@ export function CameraPreview({ videoRef, state, onStart, onStop }: CameraPrevie
         muted
         className={`h-full w-full object-cover ${state === 'active' ? 'block' : 'hidden'}`}
       />
+      {overlayCanvasRef && (
+        <canvas
+          ref={overlayCanvasRef}
+          className={`pointer-events-none absolute inset-0 h-full w-full ${state === 'active' ? 'block' : 'hidden'}`}
+        />
+      )}
 
       {state !== 'active' && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 px-6 text-center">
