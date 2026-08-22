@@ -63,6 +63,14 @@ export const supportedVocabulary: VocabularyEntry[] = [
   { sign: 'GOOD AFTERNOON', gloss: 'Greeting', role: 'greeting' },
   { sign: 'GOOD EVENING', gloss: 'Greeting', role: 'greeting' },
   { sign: 'GOOD NIGHT', gloss: 'Greeting', role: 'greeting' },
+  // New static signs
+  { sign: 'MY', gloss: 'Possessive pronoun', role: 'pronoun' },
+  { sign: 'YOU', gloss: 'Pronoun', role: 'pronoun' },
+  { sign: 'FRIEND', gloss: 'Noun', role: 'noun' },
+  { sign: 'BAD', gloss: 'Descriptor', role: 'descriptor' },
+  { sign: 'BEAUTIFUL', gloss: 'Descriptor', role: 'descriptor' },
+  { sign: 'REQUEST', gloss: 'Ask for something', role: 'request' },
+  { sign: 'SKIN', gloss: 'Noun', role: 'noun' },
 ]
 
 export const prioritySigns = supportedVocabulary.filter((v) => v.priority)
