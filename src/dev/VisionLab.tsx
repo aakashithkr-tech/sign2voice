@@ -7,7 +7,12 @@ import { useSignRecognizer } from '../hooks/useSignRecognizer'
 import { supportedVocabulary } from '../data/vocabulary'
 import { SignClassifier, type LabeledSample } from '../lib/vision/classifier'
 import { MediaPipeSignRecognizer } from '../lib/vision/mediaPipeRecognizer'
-import { captureSample, downloadSamples, loadSamplesFromFile } from '../lib/vision/enrollment'
+import {
+  captureSample,
+  captureSamplesFromImageFiles,
+  downloadSamples,
+  loadSamplesFromFile,
+} from '../lib/vision/enrollment'
 
 /**
  * NOT part of the main app flow. This is an internal tool for building
@@ -30,6 +35,7 @@ export function VisionLab() {
   const [captureLabel, setCaptureLabel] = useState(supportedVocabulary[0]?.sign ?? '')
   const [captureMessage, setCaptureMessage] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const photoInputRef = useRef<HTMLInputElement | null>(null)
 
   const classifier = useMemo(() => new SignClassifier(samples), [samples])
   const recognizer = useMemo(
@@ -74,6 +80,18 @@ export function VisionLab() {
     } catch {
       setCaptureMessage('That file doesn\u2019t look like a valid samples export.')
     }
+  }
+
+  const handlePhotoImport = async (files: FileList) => {
+    setCaptureMessage(`Processing ${files.length} photo(s)\u2026`)
+    const { samples: imported, skipped } = await captureSamplesFromImageFiles(
+      Array.from(files),
+      captureLabel,
+    )
+    setSamples((prev) => [...prev, ...imported])
+    const skippedNote =
+      skipped.length > 0 ? ` (${skipped.length} skipped \u2014 no hand detected: ${skipped.join(', ')})` : ''
+    setCaptureMessage(`Added ${imported.length} sample(s) from photos for "${captureLabel}".${skippedNote}`)
   }
 
   return (
@@ -129,7 +147,10 @@ export function VisionLab() {
                 Export {samples.length} samples
               </Button>
               <Button variant="ghost" onClick={() => fileInputRef.current?.click()}>
-                Import samples
+                Import samples (.json)
+              </Button>
+              <Button variant="ghost" onClick={() => photoInputRef.current?.click()}>
+                Import from photos
               </Button>
               <Button variant="ghost" onClick={() => setSamples([])} disabled={samples.length === 0}>
                 Clear samples
@@ -145,7 +166,24 @@ export function VisionLab() {
                   e.target.value = ''
                 }}
               />
+              <input
+                ref={photoInputRef}
+                type="file"
+                accept="image/jpeg,image/jpg,image/png,image/webp"
+                multiple
+                className="hidden"
+                onChange={(e) => {
+                  const files = e.target.files
+                  if (files && files.length > 0) void handlePhotoImport(files)
+                  e.target.value = ''
+                }}
+              />
             </div>
+            <p className="mt-1 text-[11px] text-ink-soft">
+              "Import from photos" runs each photo through the same hand-detection pipeline as
+              the live camera, using the sign selected in the dropdown above. Pick clear,
+              well-lit photos with one hand visible.
+            </p>
           </div>
         </div>
 

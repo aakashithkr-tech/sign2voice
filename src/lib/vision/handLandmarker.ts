@@ -54,6 +54,22 @@ export async function detectHands(
   return landmarker.detectForVideo(video, timestampMs)
 }
 
+/**
+ * Detects hand landmarks in a single still image (e.g. an uploaded photo).
+ * Reuses the same VIDEO-mode landmarker as detectHands — MediaPipe's
+ * detectForVideo accepts any ImageSource (image, canvas, or video
+ * element), it just needs a monotonically increasing timestamp, which we
+ * fake here since there's no real video clock for a static photo.
+ */
+let lastImageTimestamp = 0
+export async function detectHandsInImage(
+  image: HTMLImageElement,
+): Promise<HandLandmarkerResult> {
+  const landmarker = await getLandmarker()
+  lastImageTimestamp += 1
+  return landmarker.detectForVideo(image, lastImageTimestamp)
+}
+
 /** Releases the underlying MediaPipe task graph and GPU/WASM resources. */
 export async function disposeLandmarker(): Promise<void> {
   if (!landmarkerPromise) return
