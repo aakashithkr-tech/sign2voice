@@ -13,7 +13,7 @@ export type ClassificationResult = {
 
 const DEFAULT_K = 5
 /** Below this per-class margin, two classes are too close to trust. */
-const MIN_MARGIN = 0.08
+const MIN_MARGIN = 0.04
 
 /**
  * A deliberately simple k-nearest-neighbor classifier over hand-landmark

@@ -4,7 +4,7 @@ import { extractTwoHandFeatures, assignHandSlots } from './features'
 import { SignClassifier } from './classifier'
 
 /** Minimum classifier confidence to treat a handshape as a real match. */
-const CONFIDENCE_THRESHOLD = 0.6
+const CONFIDENCE_THRESHOLD = 0.45
 /** How long a matching handshape must be held before we call onDetect. */
 const STABLE_HOLD_MS = 600
 /** Fraction of frames in the hold window that must agree on one sign. */
