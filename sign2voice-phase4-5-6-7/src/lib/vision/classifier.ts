@@ -11,7 +11,9 @@ export type ClassificationResult = {
   confidence: number
 }
 
-const DEFAULT_K = 3
+// With distance-weighting, a slightly larger k is safe and helps smooth
+// out one noisy landmark frame — nearer neighbors still dominate the vote.
+const DEFAULT_K = 5
 
 /**
  * A deliberately simple k-nearest-neighbor classifier over hand-landmark
@@ -50,8 +52,16 @@ export class SignClassifier {
   }
 
   /**
-   * Classifies a feature vector using k-nearest-neighbor voting.
-   * Returns null if there are no reference samples to compare against.
+   * Classifies a feature vector using distance-weighted k-nearest-neighbor
+   * voting. Returns null if there are no reference samples to compare
+   * against.
+   *
+   * Weighted (rather than plain majority) voting matters a lot at
+   * hackathon sample sizes (~8-10 per sign): with plain majority voting,
+   * two so-so matches from the wrong sign can outvote one excellent match
+   * from the right sign. Weighting each neighbor's vote by how close it
+   * actually is fixes that — a very close single match can still win
+   * against several mediocre ones.
    */
   classify(features: FeatureVector, k: number = DEFAULT_K): ClassificationResult | null {
     if (this.samples.length === 0) return null
@@ -61,17 +71,21 @@ export class SignClassifier {
       .sort((a, b) => a.distance - b.distance)
       .slice(0, Math.min(k, this.samples.length))
 
-    const votes = new Map<string, number>()
-    for (const { sign } of distances) {
-      votes.set(sign, (votes.get(sign) ?? 0) + 1)
+    // Inverse-distance weighting: closer neighbors get more say. The
+    // epsilon avoids a divide-by-zero on a near-exact match.
+    const EPSILON = 1e-6
+    const weights = new Map<string, number>()
+    for (const { sign, distance } of distances) {
+      const weight = 1 / (distance + EPSILON)
+      weights.set(sign, (weights.get(sign) ?? 0) + weight)
     }
 
     let winner = distances[0].sign
-    let winnerVotes = 0
-    for (const [sign, count] of votes) {
-      if (count > winnerVotes) {
+    let winnerWeight = 0
+    for (const [sign, weight] of weights) {
+      if (weight > winnerWeight) {
         winner = sign
-        winnerVotes = count
+        winnerWeight = weight
       }
     }
 

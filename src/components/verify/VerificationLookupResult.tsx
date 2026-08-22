@@ -1,5 +1,6 @@
-import { ShieldCheck, ShieldAlert } from 'lucide-react'
+import { ShieldCheck, ShieldAlert, ExternalLink } from 'lucide-react'
 import { Badge } from '../ui/Badge'
+import { getExplorerTxUrl } from '../../lib/blockchain/explorer.ts'
 import type { VerificationStatusResponse } from '../../services/api'
 
 type VerificationLookupResultProps = {
@@ -67,6 +68,18 @@ export function VerificationLookupResult({ result }: VerificationLookupResultPro
           <dd className="truncate font-mono">{formatTimestamp(result.onChainTimestamp)}</dd>
         </div>
       </dl>
+
+      {result.transactionHash && (
+        <a
+          href={getExplorerTxUrl(result.network, result.transactionHash)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-4 inline-flex items-center gap-1.5 text-xs font-medium text-signal-teal hover:underline"
+        >
+          View on Etherscan
+          <ExternalLink className="h-3.5 w-3.5" strokeWidth={2} />
+        </a>
+      )}
 
       <p className="mt-4 text-xs text-ink-soft">
         This reflects a live read from the blockchain, not a cached status — the record's

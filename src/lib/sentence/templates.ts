@@ -32,6 +32,21 @@ export const sentenceRules: SentenceRule[] = [
     build: () => 'Thank you, that is good.',
   },
   {
+    name: 'I/ME + need + water',
+    matches: (s) => includesAll(s, ['I / ME', 'NEED', 'WATER']),
+    build: () => 'I need water.',
+  },
+  {
+    name: 'I/ME + need + food',
+    matches: (s) => includesAll(s, ['I / ME', 'NEED', 'FOOD']),
+    build: () => 'I need food.',
+  },
+  {
+    name: 'I/ME + need + help',
+    matches: (s) => includesAll(s, ['I / ME', 'NEED', 'HELP']),
+    build: () => 'I need help.',
+  },
+  {
     name: 'I/ME + help',
     matches: (s) => includesAll(s, ['I / ME', 'HELP']),
     build: () => 'I need help.',
@@ -45,6 +60,11 @@ export const sentenceRules: SentenceRule[] = [
     name: 'I/ME + food',
     matches: (s) => includesAll(s, ['I / ME', 'FOOD']),
     build: () => 'I would like food.',
+  },
+  {
+    name: 'need alone',
+    matches: (s) => s.length === 1 && s[0] === 'NEED',
+    build: () => 'I need something.',
   },
   {
     name: 'I/ME + good',

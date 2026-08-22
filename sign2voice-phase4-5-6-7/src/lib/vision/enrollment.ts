@@ -20,7 +20,11 @@ export async function captureSample(
   const landmarks = result.landmarks?.[0]
   if (!landmarks) return null
 
-  const features = extractFeatures(landmarks.map((p) => ({ x: p.x, y: p.y, z: p.z })))
+  const handedness = result.handedness?.[0]?.[0]?.categoryName
+  const features = extractFeatures(
+    landmarks.map((p) => ({ x: p.x, y: p.y, z: p.z })),
+    handedness,
+  )
   if (!features) return null
 
   return { sign, features }

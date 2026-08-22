@@ -17,6 +17,7 @@ export const supportedVocabulary: VocabularyEntry[] = [
   { sign: 'YES', gloss: 'Affirmation' },
   { sign: 'NO', gloss: 'Negation' },
   { sign: 'HELP', gloss: 'Request assistance' },
+  { sign: 'NEED', gloss: 'Requirement' },
   { sign: 'WATER', gloss: 'Object' },
   { sign: 'FOOD', gloss: 'Object' },
   { sign: 'STOP', gloss: 'Command' },

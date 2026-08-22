@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { PageHeader } from '../components/layout/PageHeader'
 import { CameraPreview } from '../components/translate/CameraPreview'
 import { RecognitionStatus } from '../components/translate/RecognitionStatus'
@@ -8,6 +8,7 @@ import { TranslationResult } from '../components/translate/TranslationResult'
 import { TranslationControls } from '../components/translate/TranslationControls'
 import { VerificationPanel } from '../components/translate/VerificationPanel'
 import { ErrorState } from '../components/ui/ErrorState'
+import { Button } from '../components/ui/Button'
 import { useCamera } from '../hooks/useCamera'
 import { useSignRecognizer } from '../hooks/useSignRecognizer'
 import { useTextToSpeech } from '../hooks/useTextToSpeech'
@@ -16,15 +17,23 @@ import { MediaPipeSignRecognizer } from '../lib/vision/mediaPipeRecognizer'
 import { buildSentence } from '../lib/sentence/buildSentence'
 import { createVerification, ApiError, type VerificationResponse } from '../services/api'
 import { saveSession, updateSessionStatus } from '../lib/history/sessionHistory'
+import type { RecognizedSign } from '../lib/recognizer/types'
+import { DEMO_SEQUENCE, scheduleDemoSequence } from '../lib/recognizer/demoSequence'
 import trainedSamples from '../data/signSamples.json'
 
 type VerificationState = {
   status: 'idle' | 'creating' | 'success' | 'error'
   result: VerificationResponse | null
   errorMessage: string | null
+  sessionId: string | null
 }
 
-const IDLE_VERIFICATION: VerificationState = { status: 'idle', result: null, errorMessage: null }
+const IDLE_VERIFICATION: VerificationState = {
+  status: 'idle',
+  result: null,
+  errorMessage: null,
+  sessionId: null,
+}
 
 export function Translate() {
   const camera = useCamera()
@@ -46,6 +55,15 @@ export function Translate() {
   const speech = useTextToSpeech()
 
   const [verification, setVerification] = useState<VerificationState>(IDLE_VERIFICATION)
+  const [demoMode, setDemoMode] = useState(false)
+  const [demoSequence, setDemoSequence] = useState<RecognizedSign[]>([])
+  const [demoPlaying, setDemoPlaying] = useState(false)
+  const cancelDemo = useRef<(() => void) | null>(null)
+  const activeSequence = demoMode ? demoSequence : sequence
+
+  useEffect(() => {
+    return () => cancelDemo.current?.()
+  }, [])
 
   const handleStartCamera = async () => {
     await camera.start()
@@ -60,13 +78,37 @@ export function Translate() {
   const handleClear = () => {
     speech.stop()
     clear()
+    cancelDemo.current?.()
+    cancelDemo.current = null
+    setDemoSequence([])
+    setDemoPlaying(false)
     setVerification(IDLE_VERIFICATION)
   }
 
+  const handleToggleDemo = () => {
+    handleClear()
+    setDemoMode((enabled) => !enabled)
+  }
+
+  const handleRunDemo = () => {
+    handleClear()
+    setDemoPlaying(true)
+    cancelDemo.current = scheduleDemoSequence((sign, index) => {
+      setDemoSequence((previous) => [
+        ...previous,
+        { sign, confidence: 0.99, timestamp: new Date().toISOString() },
+      ])
+      if (index === DEMO_SEQUENCE.length - 1) {
+        setDemoPlaying(false)
+        cancelDemo.current = null
+      }
+    })
+  }
+
   const handleCreateVerification = async () => {
-    setVerification({ status: 'creating', result: null, errorMessage: null })
     const sessionId = crypto.randomUUID()
-    const recognizedPhrase = sequence.map((s) => s.sign)
+    setVerification({ status: 'creating', result: null, errorMessage: null, sessionId })
+    const recognizedPhrase = activeSequence.map((s) => s.sign)
 
     // Log the session locally as soon as verification starts, so it shows
     // up in /history even if the chain call fails — see
@@ -82,7 +124,7 @@ export function Translate() {
 
     try {
       const result = await createVerification(sessionId, 'TRANSLATION_SESSION')
-      setVerification({ status: 'success', result, errorMessage: null })
+      setVerification({ status: 'success', result, errorMessage: null, sessionId })
       updateSessionStatus(sessionId, {
         verificationStatus: 'verified',
         recordHash: result.recordHash,
@@ -94,12 +136,12 @@ export function Translate() {
         error instanceof ApiError
           ? error.message
           : "We couldn't create the verification record right now. Your translation is still available."
-      setVerification({ status: 'error', result: null, errorMessage: message })
+      setVerification({ status: 'error', result: null, errorMessage: message, sessionId })
       updateSessionStatus(sessionId, { verificationStatus: 'failed' })
     }
   }
 
-  const sentence = buildSentence(sequence.map((s) => s.sign))
+  const sentence = buildSentence(activeSequence.map((s) => s.sign))
 
   return (
     <div>
@@ -129,6 +171,31 @@ export function Translate() {
             .
           </p>
         )}
+
+        <div className="mb-6 rounded-xl border border-signal-amber/40 bg-signal-amber/10 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="font-mono text-xs uppercase tracking-wide text-ink-soft">
+                {demoMode ? 'Demo mode active' : 'Live recognition'}
+              </p>
+              <p className="mt-1 text-sm text-ink">
+                {demoMode
+                  ? 'Uses a labeled sample sequence to rehearse the complete text, speech, and verification flow.'
+                  : 'Uses the camera and on-device MediaPipe classifier. Demo output is disabled.'}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="ghost" onClick={handleToggleDemo}>
+                {demoMode ? 'Return to live' : 'Use demo mode'}
+              </Button>
+              {demoMode && (
+                <Button variant="secondary" onClick={handleRunDemo} disabled={demoPlaying}>
+                  {demoPlaying ? 'Running demo...' : `Run ${DEMO_SEQUENCE.join(' / ')}`}
+                </Button>
+              )}
+            </div>
+          </div>
+        </div>
 
         <div className="grid gap-6 lg:grid-cols-2">
           <div className="flex flex-col gap-4">
@@ -168,13 +235,13 @@ export function Translate() {
               <p className="mb-3 font-mono text-xs uppercase tracking-wide text-ink-soft">
                 Sign sequence
               </p>
-              <SignSequence sequence={sequence} />
+              <SignSequence sequence={activeSequence} />
             </div>
 
             <TranslationResult sentence={sentence} />
 
             <TranslationControls
-              hasSentence={sequence.length > 0}
+              hasSentence={activeSequence.length > 0}
               onClear={handleClear}
               onSpeak={() => speech.speak(sentence)}
               onStopSpeaking={speech.stop}
@@ -202,6 +269,7 @@ export function Translate() {
               state={verification.status}
               result={verification.result}
               errorMessage={verification.errorMessage}
+              sessionId={verification.sessionId}
             />
           </div>
         </div>

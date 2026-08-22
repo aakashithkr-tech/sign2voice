@@ -23,7 +23,17 @@ const WRIST_INDEX = 0
 const MIDDLE_MCP_INDEX = 9
 const MIN_SCALE = 1e-6
 
-export function extractFeatures(landmarks: Landmark[]): FeatureVector | null {
+/**
+ * Mirrors x-coordinates when the detected hand is the left hand, so
+ * "handshape" is compared on a consistent canonical hand regardless of
+ * which hand the person happens to sign with. Without this, a sign
+ * enrolled with the right hand won't match the same sign performed with
+ * the left hand — same shape, but every x coordinate is flipped, which
+ * looks like a completely different point in feature space to a k-NN
+ * classifier. Pass the handedness label MediaPipe reports for the frame
+ * ('Left' | 'Right'); omit it if unknown (no mirroring is applied).
+ */
+export function extractFeatures(landmarks: Landmark[], handedness?: string): FeatureVector | null {
   if (landmarks.length !== 21) return null
 
   const wrist = landmarks[WRIST_INDEX]
@@ -36,10 +46,12 @@ export function extractFeatures(landmarks: Landmark[]): FeatureVector | null {
   )
   if (scale < MIN_SCALE) return null
 
+  const mirror = handedness === 'Left' ? -1 : 1
+
   const features: number[] = []
   for (const point of landmarks) {
     features.push(
-      (point.x - wrist.x) / scale,
+      (mirror * (point.x - wrist.x)) / scale,
       (point.y - wrist.y) / scale,
       (point.z - wrist.z) / scale,
     )

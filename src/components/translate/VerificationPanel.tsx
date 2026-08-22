@@ -1,12 +1,16 @@
-import { ShieldCheck } from 'lucide-react'
+import { ShieldCheck, ArrowRight, ExternalLink } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { LoadingState } from '../ui/LoadingState'
 import { ErrorState } from '../ui/ErrorState'
+import { getExplorerTxUrl } from '../../lib/blockchain/explorer.ts'
 import type { VerificationResponse } from '../../services/api'
 
 type VerificationPanelProps = {
   state: 'idle' | 'creating' | 'success' | 'error'
   result: VerificationResponse | null
   errorMessage: string | null
+  /** Needed to build the "View Blockchain Proof" link to /verify. */
+  sessionId: string | null
 }
 
 /**
@@ -15,7 +19,7 @@ type VerificationPanelProps = {
  * Renders nothing in the idle state so it doesn't clutter the page
  * before the user has asked to verify anything.
  */
-export function VerificationPanel({ state, result, errorMessage }: VerificationPanelProps) {
+export function VerificationPanel({ state, result, errorMessage, sessionId }: VerificationPanelProps) {
   if (state === 'idle') return null
 
   if (state === 'creating') {
@@ -65,6 +69,28 @@ export function VerificationPanel({ state, result, errorMessage }: VerificationP
           </dd>
         </div>
       </dl>
+
+      <div className="mt-3 flex flex-wrap items-center gap-4">
+        <a
+          href={getExplorerTxUrl(result.network, result.transactionHash)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-signal-teal hover:underline"
+        >
+          View on Etherscan
+          <ExternalLink className="h-3.5 w-3.5" strokeWidth={2} />
+        </a>
+        {sessionId && (
+          <Link
+            to={`/verify?sessionId=${encodeURIComponent(sessionId)}`}
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-signal-teal hover:underline"
+          >
+            View Blockchain Proof
+            <ArrowRight className="h-3.5 w-3.5" strokeWidth={2} />
+          </Link>
+        )}
+      </div>
+
       <p className="mt-3 text-xs text-ink-soft">
         Only this hash and a timestamp were recorded on-chain — no sign content, transcript, or
         personal data.

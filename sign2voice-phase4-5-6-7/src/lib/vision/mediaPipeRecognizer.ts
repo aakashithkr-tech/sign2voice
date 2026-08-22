@@ -118,8 +118,10 @@ export class MediaPipeSignRecognizer implements SignRecognizer {
       return
     }
 
+    const handedness = result.handedness?.[0]?.[0]?.categoryName
     const features = extractFeatures(
       landmarks.map((point) => ({ x: point.x, y: point.y, z: point.z })),
+      handedness,
     )
     if (!features) return
 
